@@ -1,5 +1,7 @@
 # YouTube Speed Controller (Android)
 
+[![Android APK](https://github.com/Shashank01177/youtube-speed-controller/actions/workflows/android.yml/badge.svg)](https://github.com/Shashank01177/youtube-speed-controller/actions/workflows/android.yml)
+
 A lightweight Android app that displays a floating playback-speed controller while the official YouTube app is open.
 
 ## Controller styles
