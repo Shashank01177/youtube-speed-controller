@@ -1,0 +1,161 @@
+package com.shashank.youtubespeedcontroller
+
+import android.accessibilityservice.AccessibilityService
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.view.Gravity
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.LinearLayout
+import android.widget.TextView
+
+class SpeedAccessibilityService : AccessibilityService() {
+    private var windowManager: WindowManager? = null
+    private var panel: LinearLayout? = null
+    private var expanded = false
+    private var speed = 1.0f
+    private var pendingApply = false
+    private var lastAction = 0L
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val active = event?.packageName?.toString() == YOUTUBE_PACKAGE
+        if (active) {
+            if (panel == null) showController()
+            if (pendingApply && System.currentTimeMillis() - lastAction > 500) applySpeedToYouTube()
+        } else if (panel != null && event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            removeController()
+        }
+    }
+
+    override fun onInterrupt() { removeController() }
+
+    private fun showController() {
+        if (panel != null) return
+        val prefs = getSharedPreferences("controller", MODE_PRIVATE)
+        val theme = prefs.getInt("theme", 0)
+        val palettes = arrayOf(
+            intArrayOf(0xFF7657F6.toInt(), 0xFF3988F5.toInt()) to Color.WHITE,
+            intArrayOf(0xFFFFD8E8.toInt(), 0xFFFFA9C9.toInt()) to 0xFF673A55.toInt(),
+            intArrayOf(0xFFE4F3FF.toInt(), 0xFFB9DEFF.toInt()) to 0xFF174A76.toInt(),
+            intArrayOf(0xFF9C72F5.toInt(), 0xFF6C4CCB.toInt()) to Color.WHITE
+        )
+        val (colors, foreground) = palettes[theme.coerceIn(0, 3)]
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, colors).apply {
+                cornerRadius = dp(if (theme == 3) 36 else 20).toFloat()
+                setStroke(dp(1), 0x55FFFFFF)
+            }
+            elevation = dp(8).toFloat()
+        }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        row.addView(control("−", foreground) { changeSpeed(-0.25f) })
+        row.addView(control("${speedLabel()}×", foreground, true) { expanded = !expanded; renderExpanded(container, foreground) })
+        row.addView(control("+", foreground) { changeSpeed(0.25f) })
+        container.addView(row)
+        panel = container
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(210) }
+        try { windowManager?.addView(container, params) } catch (_: Exception) { panel = null }
+    }
+
+    private fun renderExpanded(container: LinearLayout, foreground: Int) {
+        while (container.childCount > 1) container.removeViewAt(1)
+        if (!expanded) return
+        val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f).forEach { value ->
+            presets.addView(control("${value}×", foreground, value == speed) {
+                speed = value; pendingApply = true; lastAction = System.currentTimeMillis()
+                applySpeedToYouTube()
+                expanded = false
+                renderExpanded(container, foreground)
+                refreshMainSpeed(container, foreground)
+            })
+        }
+        container.addView(presets)
+    }
+
+    private fun refreshMainSpeed(container: LinearLayout, foreground: Int) {
+        val row = container.getChildAt(0) as? LinearLayout ?: return
+        if (row.childCount >= 2) {
+            row.removeViewAt(1)
+            row.addView(control("${speedLabel()}×", foreground, true) {
+                expanded = !expanded; renderExpanded(container, foreground)
+            }, 1)
+        }
+    }
+
+    private fun changeSpeed(delta: Float) {
+        speed = (speed + delta).coerceIn(0.25f, 3f)
+        speed = (kotlin.math.round(speed * 4) / 4f)
+        pendingApply = true
+        lastAction = System.currentTimeMillis()
+        applySpeedToYouTube()
+        panel?.let { container ->
+            val foreground = if (getSharedPreferences("controller", MODE_PRIVATE).getInt("theme", 0) == 1) 0xFF673A55.toInt() else Color.WHITE
+            refreshMainSpeed(container, foreground)
+        }
+    }
+
+    private fun applySpeedToYouTube() {
+        val root = rootInActiveWindow ?: return
+        val targetLabel = "${speedLabel()}x"
+        val nodes = ArrayList<AccessibilityNodeInfo>()
+        collectNodes(root, nodes)
+        val speedOption = nodes.firstOrNull {
+            val t = it.text?.toString()?.replace(" ", "")?.lowercase()
+            t == targetLabel.lowercase() || t == "${speedLabel()}×".lowercase()
+        }
+        if (speedOption != null && speedOption.isClickable) {
+            speedOption.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            pendingApply = false
+            return
+        }
+        val playback = nodes.firstOrNull {
+            val t = it.text?.toString()?.lowercase() ?: ""
+            (t.contains("playback speed") || t == "speed") && it.isClickable
+        }
+        if (playback != null) {
+            playback.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            lastAction = System.currentTimeMillis()
+        }
+        // YouTube UI differs by version, so a menu that cannot be located is left untouched.
+    }
+
+    private fun collectNodes(node: AccessibilityNodeInfo, output: MutableList<AccessibilityNodeInfo>) {
+        output.add(node)
+        for (i in 0 until node.childCount) node.getChild(i)?.let { collectNodes(it, output) }
+    }
+
+    private fun control(label: String, color: Int, emphasized: Boolean = false, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label; textSize = if (emphasized) 16f else 18f
+            setTextColor(color); gravity = Gravity.CENTER
+            typeface = if (emphasized) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            setPadding(dp(9), dp(7), dp(9), dp(7))
+            setOnClickListener { action() }
+        }
+
+    private fun removeController() {
+        panel?.let { try { windowManager?.removeView(it) } catch (_: Exception) { } }
+        panel = null; expanded = false
+    }
+    private fun speedLabel(): String = if (speed % 1f == 0f) speed.toInt().toString() else speed.toString().trimEnd('0').trimEnd('.')
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    companion object { private const val YOUTUBE_PACKAGE = "com.google.android.youtube" }
+}
