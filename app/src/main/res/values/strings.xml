@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">YouTube Speed Controller</string>
+    <string name="accessibility_description">Shows a floating speed controller over YouTube and attempts to operate its playback speed menu.</string>
+</resources>
