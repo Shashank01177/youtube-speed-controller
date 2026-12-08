@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -21,6 +22,7 @@ class SpeedAccessibilityService : AccessibilityService() {
     private var expanded = false
     private var speed = 1.0f
     private var pendingApply = false
+    private var applyStartTime = 0L
     private var lastAction = 0L
     private val uiHandler = Handler(Looper.getMainLooper())
     private var collapseTask: Runnable? = null
@@ -31,19 +33,36 @@ class SpeedAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val active = event?.packageName?.toString() == YOUTUBE_PACKAGE
+        val pkg = rootInActiveWindow?.packageName?.toString() ?: event?.packageName?.toString()
+        val active = pkg == YOUTUBE_PACKAGE
         if (active) {
             if (panel == null) showController()
-            if (pendingApply && System.currentTimeMillis() - lastAction > 500) applySpeedToYouTube()
+            if (pendingApply) {
+                val now = System.currentTimeMillis()
+                if (now - applyStartTime > 5000) {
+                    pendingApply = false
+                } else if (now - lastAction > 450) {
+                    applySpeedToYouTube()
+                }
+            }
         } else if (panel != null && event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            removeController()
+            if (pkg != null && pkg != packageName && pkg != "com.android.systemui") {
+                removeController()
+            }
         }
     }
 
     override fun onInterrupt() { removeController() }
 
+    override fun onDestroy() {
+        uiHandler.removeCallbacksAndMessages(null)
+        removeController()
+        super.onDestroy()
+    }
+
     private fun showController() {
-        if (panel != null) return
+        if (panel != null || !Settings.canDrawOverlays(this)) return
+        if (windowManager == null) windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val prefs = getSharedPreferences("controller", MODE_PRIVATE)
         val theme = prefs.getInt("theme", 0)
         val palettes = arrayOf(
@@ -97,61 +116,89 @@ class SpeedAccessibilityService : AccessibilityService() {
         val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f).forEach { value ->
             presets.addView(control("${value}×", foreground, value == speed) {
-                speed = value; pendingApply = true; lastAction = System.currentTimeMillis()
+                speed = value
+                pendingApply = true
+                applyStartTime = System.currentTimeMillis()
+                lastAction = applyStartTime
                 applySpeedToYouTube()
                 expanded = false
+                collapseTask?.let { uiHandler.removeCallbacks(it) }
                 renderExpanded(container, foreground)
-                refreshMainSpeed(container, foreground)
+                refreshMainSpeed(container)
             })
         }
         container.addView(presets)
     }
 
-    private fun refreshMainSpeed(container: LinearLayout, foreground: Int) {
+    private fun refreshMainSpeed(container: LinearLayout) {
         val row = container.getChildAt(0) as? LinearLayout ?: return
-        if (row.childCount >= 2) {
-            row.removeViewAt(1)
-            row.addView(control("${speedLabel()}×", foreground, true) {
-                expanded = !expanded; renderExpanded(container, foreground)
-            }, 1)
-        }
+        (row.getChildAt(1) as? TextView)?.text = "${speedLabel()}×"
     }
 
     private fun changeSpeed(delta: Float) {
         speed = (speed + delta).coerceIn(0.25f, 3f)
         speed = (kotlin.math.round(speed * 4) / 4f)
         pendingApply = true
-        lastAction = System.currentTimeMillis()
+        applyStartTime = System.currentTimeMillis()
+        lastAction = applyStartTime
         applySpeedToYouTube()
-        panel?.let { container ->
-            val foreground = if (getSharedPreferences("controller", MODE_PRIVATE).getInt("theme", 0) == 1) 0xFF673A55.toInt() else Color.WHITE
-            refreshMainSpeed(container, foreground)
-        }
+        panel?.let { refreshMainSpeed(it) }
     }
 
     private fun applySpeedToYouTube() {
         val root = rootInActiveWindow ?: return
-        val targetLabel = "${speedLabel()}x"
+        val targetX = "${speedLabel()}x".lowercase()
+        val targetMul = "${speedLabel()}×".lowercase()
         val nodes = ArrayList<AccessibilityNodeInfo>()
         collectNodes(root, nodes)
-        val speedOption = nodes.firstOrNull {
-            val t = it.text?.toString()?.replace(" ", "")?.lowercase()
-            t == targetLabel.lowercase() || t == "${speedLabel()}×".lowercase()
+
+        val speedOption = nodes.firstOrNull { node ->
+            val t = node.text?.toString()?.replace(" ", "")?.lowercase()
+            val d = node.contentDescription?.toString()?.replace(" ", "")?.lowercase()
+            val matchText = t == targetX || t == targetMul || (speed == 1.0f && t == "normal")
+            val matchDesc = d == targetX || d == targetMul || (speed == 1.0f && d == "normal")
+            (matchText || matchDesc) && findClickable(node) != null
         }
-        if (speedOption != null && speedOption.isClickable) {
-            speedOption.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        if (speedOption != null) {
+            findClickable(speedOption)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             pendingApply = false
             return
         }
-        val playback = nodes.firstOrNull {
-            val t = it.text?.toString()?.lowercase() ?: ""
-            (t.contains("playback speed") || t == "speed") && it.isClickable
+
+        val playback = nodes.firstOrNull { node ->
+            val t = node.text?.toString()?.lowercase() ?: ""
+            val d = node.contentDescription?.toString()?.lowercase() ?: ""
+            (t.contains("playback speed") || t == "speed" || d.contains("playback speed")) &&
+                findClickable(node) != null
         }
         if (playback != null) {
-            playback.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            findClickable(playback)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            lastAction = System.currentTimeMillis()
+            return
+        }
+
+        val settingsBtn = nodes.firstOrNull { node ->
+            val d = node.contentDescription?.toString()?.lowercase() ?: ""
+            val id = node.viewIdResourceName?.lowercase() ?: ""
+            (d == "settings" || d == "video settings" || d == "more options" || id.endsWith("player_overflow_button")) &&
+                findClickable(node) != null
+        }
+        if (settingsBtn != null) {
+            findClickable(settingsBtn)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             lastAction = System.currentTimeMillis()
         }
         // YouTube UI differs by version, so a menu that cannot be located is left untouched.
+    }
+
+    private fun findClickable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var current: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (current != null && depth < 5) {
+            if (current.isClickable) return current
+            current = current.parent
+            depth++
+        }
+        return null
     }
 
     private fun collectNodes(node: AccessibilityNodeInfo, output: MutableList<AccessibilityNodeInfo>) {

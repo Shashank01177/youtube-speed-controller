@@ -27,8 +27,32 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(28), dp(22), dp(24))
+            val baseLeft = dp(22)
+            val baseTop = dp(28)
+            val baseRight = dp(22)
+            val baseBottom = dp(24)
+            setPadding(baseLeft, baseTop, baseRight, baseBottom)
             setBackgroundColor(Color.rgb(247, 249, 255))
+            setOnApplyWindowInsetsListener { v, insets ->
+                val bars = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    insets.getInsets(android.view.WindowInsets.Type.systemBars())
+                } else {
+                    @Suppress("DEPRECATION")
+                    android.graphics.Insets.of(
+                        insets.systemWindowInsetLeft,
+                        insets.systemWindowInsetTop,
+                        insets.systemWindowInsetRight,
+                        insets.systemWindowInsetBottom
+                    )
+                }
+                v.setPadding(
+                    baseLeft + bars.left,
+                    baseTop + bars.top,
+                    baseRight + bars.right,
+                    baseBottom + bars.bottom
+                )
+                insets
+            }
         }
         root.addView(TextView(this).apply {
             text = "Speed Controller"
@@ -84,7 +108,11 @@ class MainActivity : Activity() {
             background = rounded(intArrayOf(0xFF6754E8.toInt(), 0xFF3988F5.toInt()), 16)
             setOnClickListener {
                 if (!Settings.canDrawOverlays(this@MainActivity)) {
-                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    try {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    } catch (_: Exception) {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                    }
                 } else {
                     startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }

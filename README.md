@@ -2,7 +2,7 @@
 
 [![Android APK](https://github.com/Shashank01177/youtube-speed-controller/actions/workflows/android.yml/badge.svg)](https://github.com/Shashank01177/youtube-speed-controller/actions/workflows/android.yml)
 
-**[⬇️ Download APK directly](https://github.com/Shashank01177/youtube-speed-controller/releases/download/v1.0.0/app-debug.apk)**
+**[⬇️ Download APK directly](https://github.com/Shashank01177/youtube-speed-controller/releases/latest/download/app-debug.apk)**
 
 Download the APK directly to your Android device. No ZIP extraction is required.
 
@@ -33,7 +33,7 @@ The selected style is saved on the device and used by the floating controller.
 
 ### Download APK
 
-1. Click **[Download APK directly](https://github.com/Shashank01177/youtube-speed-controller/releases/download/v1.0.0/app-debug.apk)**.
+1. Click **[Download APK directly](https://github.com/Shashank01177/youtube-speed-controller/releases/latest/download/app-debug.apk)**.
 2. Open the downloaded APK on your Android device and follow the installation prompts.
 
 The APK is a debug build and may show an installation warning because it is not distributed through Google Play.
