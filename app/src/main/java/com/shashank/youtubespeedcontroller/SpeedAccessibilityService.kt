@@ -6,6 +6,8 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -20,6 +22,8 @@ class SpeedAccessibilityService : AccessibilityService() {
     private var speed = 1.0f
     private var pendingApply = false
     private var lastAction = 0L
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var collapseTask: Runnable? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -60,7 +64,7 @@ class SpeedAccessibilityService : AccessibilityService() {
         }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         row.addView(control("−", foreground) { changeSpeed(-0.25f) })
-        row.addView(control("${speedLabel()}×", foreground, true) { expanded = !expanded; renderExpanded(container, foreground) })
+        row.addView(control("${speedLabel()}×", foreground, true) { toggleExpanded(container, foreground) })
         row.addView(control("+", foreground) { changeSpeed(0.25f) })
         container.addView(row)
         panel = container
@@ -71,6 +75,20 @@ class SpeedAccessibilityService : AccessibilityService() {
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(210) }
         try { windowManager?.addView(container, params) } catch (_: Exception) { panel = null }
+    }
+
+    private fun toggleExpanded(container: LinearLayout, foreground: Int) {
+        expanded = !expanded
+        renderExpanded(container, foreground)
+        collapseTask?.let { uiHandler.removeCallbacks(it) }
+        if (expanded) {
+            val task = Runnable {
+                expanded = false
+                renderExpanded(container, foreground)
+            }
+            collapseTask = task
+            uiHandler.postDelayed(task, 3000)
+        }
     }
 
     private fun renderExpanded(container: LinearLayout, foreground: Int) {
