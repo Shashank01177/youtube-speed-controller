@@ -9,10 +9,32 @@ android {
 
     defaultConfig {
         applicationId = "com.shashank.youtubespeedcontroller"
-        minSdk = 26
-        targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        minSdk = 21
+        targetSdk = 34
+        versionCode = 3
+        versionName = "1.0.2"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("../release.p12")
+            storeType = "PKCS12"
+            storePassword = "speedcontroller"
+            keyAlias = "speedcontroller"
+            keyPassword = "speedcontroller"
+            enableV1Signing = true
+            enableV2Signing = true
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("release")
+        }
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
 
     compileOptions {
