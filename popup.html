@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>YouTube Speed Controller</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="app">
+    <header><div class="brand-mark">▶</div><div><h1>Speed Controller</h1><p>YouTube playback, your way</p></div></header>
+    <section class="section">
+      <div class="section-heading"><span>CHOOSE YOUR STYLE</span><span class="hint">01 / 04</span></div>
+      <div class="themes">
+        <button class="theme selected" data-theme="minimal"><span class="preview minimal-preview"><i></i><b>1.5×</b></span><strong>Minimal</strong><small>Clean & simple</small></button>
+        <button class="theme" data-theme="glass"><span class="preview glass-preview"><i></i><b>1.5×</b></span><strong>Glass</strong><small>Frosted panel</small></button>
+        <button class="theme" data-theme="neon"><span class="preview neon-preview"><i></i><b>1.5×</b></span><strong>Neon</strong><small>Bold accent</small></button>
+        <button class="theme" data-theme="compact"><span class="preview compact-preview"><i></i><b>1.5×</b></span><strong>Compact</strong><small>Small footprint</small></button>
+      </div>
+    </section>
+    <section class="section settings">
+      <div class="section-heading">DEFAULT SPEED</div>
+      <div class="speed-options">
+        <button data-speed="1">1×</button><button data-speed="1.25">1.25×</button><button class="active" data-speed="1.5">1.5×</button><button data-speed="1.75">1.75×</button><button data-speed="2">2×</button>
+      </div>
+      <label class="toggle-row"><span><strong>Show controller on YouTube</strong><small>Display the selected style on video pages</small></span><input id="enabled" type="checkbox" checked><i class="switch"></i></label>
+    </section>
+    <footer><span class="status-dot"></span> Your preferences are saved automatically</footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
