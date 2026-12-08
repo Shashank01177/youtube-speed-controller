@@ -2,6 +2,10 @@
 
 [![Android APK](https://github.com/Shashank01177/youtube-speed-controller/actions/workflows/android.yml/badge.svg)](https://github.com/Shashank01177/youtube-speed-controller/actions/workflows/android.yml)
 
+**[⬇️ Download the latest successful APK build (GitHub Actions)](https://github.com/Shashank01177/youtube-speed-controller/actions/runs/48048701326)**
+
+Open the linked workflow run and download **youtube-speed-controller-debug** under **Artifacts**. Extract the ZIP and install `app-debug.apk`. This build artifact is retained until **December 22, 2026**.
+
 A lightweight Android app that displays a floating playback-speed controller while the official YouTube app is open.
 
 ## Controller styles
@@ -29,10 +33,9 @@ The selected style is saved on the device and used by the floating controller.
 
 ### Download from GitHub Actions
 
-1. Open the repository's **Actions** tab.
-2. Select the latest **Android APK** workflow run.
-3. Under **Artifacts**, download `youtube-speed-controller-debug`.
-4. Extract the ZIP and install `app-debug.apk` on your Android device.
+1. Click the **Download the latest successful APK build** link at the top of this README.
+2. Under **Artifacts**, download `youtube-speed-controller-debug`.
+3. Extract the ZIP and install `app-debug.apk` on your Android device.
 
 The APK is a debug build and may show an installation warning because it is not distributed through Google Play.
 
