@@ -1,31 +1,69 @@
-# YouTube Speed Controller
+# YouTube Speed Controller (Android)
 
-A native Android floating controller prototype for the official YouTube app.
+A lightweight Android app that displays a floating playback-speed controller while the official YouTube app is open.
+
+## Controller styles
+
+Choose one of four appearances in the app:
+
+1. **Modern Gradient**
+2. **Cute Minimal**
+3. **Modern Card**
+4. **Floating Bubble**
+
+The selected style is saved on the device and used by the floating controller.
 
 ## Features
-- Four selectable controller appearances: Modern Gradient, Cute Minimal, Modern Card, and Floating Bubble.
-- Floating minus / current-speed / plus control.
-- Expandable speed presets (0.5× to 3×).
-- Accessibility-service integration that detects when YouTube is foregrounded and attempts to interact with the playback-speed menu.
-- GitHub Actions workflow builds a debug APK on pushes to `main`.
 
-## Build
-The workflow uses JDK 17, Android SDK, and Gradle 8.9. Open **Actions → Android APK** and download the `youtube-speed-controller-debug-apk` artifact after a successful run.
+- Floating controller over the YouTube Android app
+- Increase/decrease playback speed in 0.25× steps
+- Preset speeds from 0.5× to 3×
+- Four selectable controller themes
+- Controller is removed when you leave YouTube
 
-To build locally with Gradle 8.9 installed:
+> Playback-speed selection uses Android Accessibility UI nodes. YouTube can change its interface between app versions, so menu automation may not work on every version/device. The app does not modify or patch YouTube.
+
+## Install
+
+### Download from GitHub Actions
+
+1. Open the repository's **Actions** tab.
+2. Select the latest **Android APK** workflow run.
+3. Under **Artifacts**, download `youtube-speed-controller-debug`.
+4. Extract the ZIP and install `app-debug.apk` on your Android device.
+
+The APK is a debug build and may show an installation warning because it is not distributed through Google Play.
+
+### Build locally
+
+Requires JDK 17 and Gradle 8.9.
 
 ```bash
 gradle assembleDebug
 ```
 
-## Install and setup
-1. Install the debug APK on your Android phone.
-2. Open the app and choose one of the four themes.
-3. Grant **Display over other apps** permission.
-4. Enable **YouTube Speed Controller** under Android Accessibility settings.
-5. Open the official YouTube app.
+APK output:
 
-## Important compatibility note
-This is an initial implementation. YouTube does not expose a public API for third-party apps to control its in-app playback speed. The controller therefore uses Android's accessibility interface to locate and activate YouTube's visible speed controls. YouTube's interface and accessibility labels vary by app version, language, account, and device. Some preset values may not be offered by YouTube, and speed changes are not guaranteed until tested on the target phone. The overlay can appear over YouTube, but the double-tap gesture integration and robust playback-speed synchronization still need device testing.
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
 
-The app does not modify or patch the YouTube APK.
+## First-time setup
+
+1. Install and open **YouTube Speed Controller**.
+2. Select one of the four controller styles.
+3. Tap **Enable floating controller**.
+4. Allow **Display over other apps**.
+5. In Android Accessibility settings, enable **YouTube Speed Controller**.
+6. Open the official YouTube app. The floating controller should appear.
+
+Android requires the overlay and accessibility permissions for these features. Accessibility access is used to detect when YouTube is open and interact with its playback-speed menu.
+
+## Permissions
+
+- `SYSTEM_ALERT_WINDOW`: displays the floating controller over YouTube.
+- Accessibility service: detects the active app and attempts to select playback-speed options.
+
+## Build automation
+
+Every push or pull request targeting `main` runs the Android build workflow. Successful builds upload a debug APK artifact for 14 days.
