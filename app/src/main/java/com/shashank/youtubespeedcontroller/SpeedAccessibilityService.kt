@@ -20,8 +20,10 @@ class SpeedAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
     private var panel: LinearLayout? = null
     private var expanded = false
+    private var minimized = false
     private var speed = 1.0f
     private var pendingApply = false
+    private var tappedPlayer = false
     private var applyStartTime = 0L
     private var lastAction = 0L
     private val uiHandler = Handler(Looper.getMainLooper())
@@ -83,15 +85,29 @@ class SpeedAccessibilityService : AccessibilityService() {
             elevation = dp(8).toFloat()
         }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(control("−", foreground) {
-            val step = getSharedPreferences("controller", MODE_PRIVATE).getFloat("step_minus", 0.25f)
-            changeSpeed(-step)
-        })
-        row.addView(control("${speedLabel()}×", foreground, true) { toggleExpanded(container, foreground) })
-        row.addView(control("+", foreground) {
-            val step = getSharedPreferences("controller", MODE_PRIVATE).getFloat("step_plus", 0.25f)
-            changeSpeed(step)
-        })
+        if (minimized) {
+            row.addView(control("${speedLabel()}×", foreground, true) {
+                minimized = false
+                removeController()
+                showController()
+            })
+        } else {
+            row.addView(control("−", foreground) {
+                val step = getSharedPreferences("controller", MODE_PRIVATE).getFloat("step_minus", 0.25f)
+                changeSpeed(-step)
+            })
+            row.addView(control("${speedLabel()}×", foreground, true) { toggleExpanded(container, foreground) })
+            row.addView(control("+", foreground) {
+                val step = getSharedPreferences("controller", MODE_PRIVATE).getFloat("step_plus", 0.25f)
+                changeSpeed(step)
+            })
+            row.addView(control("×", foreground) {
+                minimized = true
+                expanded = false
+                removeController()
+                showController()
+            })
+        }
         container.addView(row)
         panel = container
         val params = WindowManager.LayoutParams(
@@ -121,10 +137,11 @@ class SpeedAccessibilityService : AccessibilityService() {
         while (container.childCount > 1) container.removeViewAt(1)
         if (!expanded) return
         val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f).forEach { value ->
+        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 4f).forEach { value ->
             presets.addView(control("${value}×", foreground, value == speed) {
                 speed = value
                 pendingApply = true
+                tappedPlayer = false
                 applyStartTime = System.currentTimeMillis()
                 lastAction = applyStartTime
                 applySpeedToYouTube()
@@ -139,13 +156,15 @@ class SpeedAccessibilityService : AccessibilityService() {
 
     private fun refreshMainSpeed(container: LinearLayout) {
         val row = container.getChildAt(0) as? LinearLayout ?: return
-        (row.getChildAt(1) as? TextView)?.text = "${speedLabel()}×"
+        val idx = if (minimized) 0 else 1
+        (row.getChildAt(idx) as? TextView)?.text = "${speedLabel()}×"
     }
 
     private fun changeSpeed(delta: Float) {
-        speed = (speed + delta).coerceIn(0.25f, 3f)
+        speed = (speed + delta).coerceIn(0.25f, 4f)
         speed = (kotlin.math.round(speed * 20) / 20f)
         pendingApply = true
+        tappedPlayer = false
         applyStartTime = System.currentTimeMillis()
         lastAction = applyStartTime
         applySpeedToYouTube()
@@ -195,6 +214,23 @@ class SpeedAccessibilityService : AccessibilityService() {
         if (settingsBtn != null) {
             findClickable(settingsBtn)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             lastAction = System.currentTimeMillis()
+            return
+        }
+
+        if (!tappedPlayer) {
+            val playerSurface = nodes.firstOrNull { node ->
+                val id = node.viewIdResourceName?.lowercase() ?: ""
+                (id.endsWith("player_view") ||
+                    id.endsWith("watch_player") ||
+                    id.endsWith("touch_area") ||
+                    id.endsWith("youtube_player_view")) &&
+                    findClickable(node) != null
+            }
+            if (playerSurface != null) {
+                tappedPlayer = true
+                findClickable(playerSurface)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                lastAction = System.currentTimeMillis()
+            }
         }
         // YouTube UI differs by version, so a menu that cannot be located is left untouched.
     }
