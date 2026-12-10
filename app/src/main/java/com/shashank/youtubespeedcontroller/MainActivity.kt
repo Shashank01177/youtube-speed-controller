@@ -101,6 +101,42 @@ class MainActivity : Activity() {
         }
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val prefs = getSharedPreferences("controller", MODE_PRIVATE)
+        val currentStep = prefs.getFloat("step", 0.25f)
+        val stepRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(10), 0, dp(4))
+        }
+        stepRow.addView(TextView(this).apply {
+            text = "Step (+/−):"
+            textSize = 13f
+            setTextColor(Color.rgb(32, 39, 62))
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, dp(10), 0)
+        })
+        listOf(0.25f, 0.5f, 1.0f).forEach { value ->
+            val isSelected = kotlin.math.abs(currentStep - value) < 0.01f
+            val label = if (value % 1f == 0f) "${value.toInt()}×" else "${value}×"
+            stepRow.addView(TextView(this).apply {
+                text = label
+                textSize = 13f
+                gravity = Gravity.CENTER
+                typeface = if (isSelected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setTextColor(if (isSelected) Color.WHITE else Color.rgb(60, 70, 100))
+                background = rounded(
+                    if (isSelected) intArrayOf(0xFF6754E8.toInt(), 0xFF3988F5.toInt())
+                    else intArrayOf(0xFFE6EBFA.toInt(), 0xFFE6EBFA.toInt()),
+                    12
+                )
+                setPadding(dp(14), dp(7), dp(14), dp(7))
+                setOnClickListener {
+                    prefs.edit().putFloat("step", value).apply()
+                    recreate()
+                }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        }
+        root.addView(stepRow)
         val overlay = Button(this).apply {
             text = "Enable floating controller"
             textSize = 15f
@@ -118,11 +154,11 @@ class MainActivity : Activity() {
                 }
             }
         }
-        root.addView(overlay, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(12) })
+        root.addView(overlay, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(10) })
         root.addView(TextView(this).apply {
-            text = "Allow “Display over other apps” and enable the accessibility service. Then open YouTube."
+            text = "Setup:\n1. Tap button above → Allow “Display over other apps”.\n2. Tap again → Accessibility → turn ON YouTube Speed Controller.\n   (If greyed out: Settings → Apps → this app → ⋮ → Allow restricted settings.)\n3. Open YouTube — the controller appears only inside YouTube."
             textSize = 12f
-            setTextColor(Color.GRAY)
+            setTextColor(Color.rgb(90, 98, 120))
             setPadding(dp(4), dp(10), dp(4), 0)
         })
         setContentView(root)

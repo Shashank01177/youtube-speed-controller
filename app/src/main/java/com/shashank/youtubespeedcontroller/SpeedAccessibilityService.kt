@@ -33,9 +33,10 @@ class SpeedAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val pkg = rootInActiveWindow?.packageName?.toString() ?: event?.packageName?.toString()
-        val active = pkg == YOUTUBE_PACKAGE
-        if (active) {
+        val rootPkg = rootInActiveWindow?.packageName?.toString()
+        val eventPkg = event?.packageName?.toString()
+        val pkg = rootPkg ?: eventPkg
+        if (pkg == YOUTUBE_PACKAGE) {
             if (panel == null) showController()
             if (pendingApply) {
                 val now = System.currentTimeMillis()
@@ -45,8 +46,8 @@ class SpeedAccessibilityService : AccessibilityService() {
                     applySpeedToYouTube()
                 }
             }
-        } else if (panel != null && event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            if (pkg != null && pkg != packageName && pkg != "com.android.systemui") {
+        } else if (panel != null && pkg != packageName && pkg != "com.android.systemui") {
+            if (rootPkg != null || event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                 removeController()
             }
         }
@@ -82,9 +83,15 @@ class SpeedAccessibilityService : AccessibilityService() {
             elevation = dp(8).toFloat()
         }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(control("−", foreground) { changeSpeed(-0.25f) })
+        row.addView(control("−", foreground) {
+            val step = getSharedPreferences("controller", MODE_PRIVATE).getFloat("step", 0.25f)
+            changeSpeed(-step)
+        })
         row.addView(control("${speedLabel()}×", foreground, true) { toggleExpanded(container, foreground) })
-        row.addView(control("+", foreground) { changeSpeed(0.25f) })
+        row.addView(control("+", foreground) {
+            val step = getSharedPreferences("controller", MODE_PRIVATE).getFloat("step", 0.25f)
+            changeSpeed(step)
+        })
         container.addView(row)
         panel = container
         val params = WindowManager.LayoutParams(
