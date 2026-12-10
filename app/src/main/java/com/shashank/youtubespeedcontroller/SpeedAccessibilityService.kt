@@ -168,7 +168,7 @@ class SpeedAccessibilityService : AccessibilityService() {
         val playback = nodes.firstOrNull { node ->
             val t = node.text?.toString()?.lowercase() ?: ""
             val d = node.contentDescription?.toString()?.lowercase() ?: ""
-            (t.contains("playback speed") || t == "speed" || d.contains("playback speed")) &&
+            (t.contains("playback speed") || d.contains("playback speed")) &&
                 findClickable(node) != null
         }
         if (playback != null) {
@@ -180,7 +180,9 @@ class SpeedAccessibilityService : AccessibilityService() {
         val settingsBtn = nodes.firstOrNull { node ->
             val d = node.contentDescription?.toString()?.lowercase() ?: ""
             val id = node.viewIdResourceName?.lowercase() ?: ""
-            (d == "settings" || d == "video settings" || d == "more options" || id.endsWith("player_overflow_button")) &&
+            (id.endsWith("player_overflow_button") ||
+                d == "video settings" ||
+                (d == "settings" && id.contains("player"))) &&
                 findClickable(node) != null
         }
         if (settingsBtn != null) {
