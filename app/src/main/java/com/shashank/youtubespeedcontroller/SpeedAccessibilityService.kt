@@ -84,12 +84,12 @@ class SpeedAccessibilityService : AccessibilityService() {
         }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         row.addView(control("−", foreground) {
-            val step = getSharedPreferences("controller", MODE_PRIVATE).getFloat("step", 0.25f)
+            val step = getSharedPreferences("controller", MODE_PRIVATE).getFloat("step_minus", 0.25f)
             changeSpeed(-step)
         })
         row.addView(control("${speedLabel()}×", foreground, true) { toggleExpanded(container, foreground) })
         row.addView(control("+", foreground) {
-            val step = getSharedPreferences("controller", MODE_PRIVATE).getFloat("step", 0.25f)
+            val step = getSharedPreferences("controller", MODE_PRIVATE).getFloat("step_plus", 0.25f)
             changeSpeed(step)
         })
         container.addView(row)

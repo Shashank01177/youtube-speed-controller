@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -102,41 +103,8 @@ class MainActivity : Activity() {
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val prefs = getSharedPreferences("controller", MODE_PRIVATE)
-        val currentStep = prefs.getFloat("step", 0.25f)
-        val stepRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(10), 0, dp(4))
-        }
-        stepRow.addView(TextView(this).apply {
-            text = "Step (+/−):"
-            textSize = 13f
-            setTextColor(Color.rgb(32, 39, 62))
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, dp(10), 0)
-        })
-        listOf(0.25f, 0.5f, 1.0f).forEach { value ->
-            val isSelected = kotlin.math.abs(currentStep - value) < 0.01f
-            val label = if (value % 1f == 0f) "${value.toInt()}×" else "${value}×"
-            stepRow.addView(TextView(this).apply {
-                text = label
-                textSize = 13f
-                gravity = Gravity.CENTER
-                typeface = if (isSelected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                setTextColor(if (isSelected) Color.WHITE else Color.rgb(60, 70, 100))
-                background = rounded(
-                    if (isSelected) intArrayOf(0xFF6754E8.toInt(), 0xFF3988F5.toInt())
-                    else intArrayOf(0xFFE6EBFA.toInt(), 0xFFE6EBFA.toInt()),
-                    12
-                )
-                setPadding(dp(14), dp(7), dp(14), dp(7))
-                setOnClickListener {
-                    prefs.edit().putFloat("step", value).apply()
-                    recreate()
-                }
-            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        }
-        root.addView(stepRow)
+        root.addView(stepSliderRow("+ Step", "step_plus", prefs))
+        root.addView(stepSliderRow("− Step", "step_minus", prefs))
         val overlay = Button(this).apply {
             text = "Enable floating controller"
             textSize = 15f
@@ -163,6 +131,41 @@ class MainActivity : Activity() {
         })
         setContentView(root)
     }
+
+    private fun stepSliderRow(title: String, prefKey: String, prefs: android.content.SharedPreferences): LinearLayout {
+        val current = prefs.getFloat(prefKey, 0.25f).coerceIn(0.25f, 2.0f)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, dp(2))
+        }
+        val valueLabel = TextView(this).apply {
+            text = "$title: ${formatStep(current)}"
+            textSize = 13f
+            setTextColor(Color.rgb(32, 39, 62))
+            typeface = Typeface.DEFAULT_BOLD
+            minWidth = dp(96)
+        }
+        val seekBar = SeekBar(this).apply {
+            max = 7 // 0..7 -> 0.25x .. 2.0x in 0.25x increments
+            progress = ((current / 0.25f).toInt() - 1).coerceIn(0, 7)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    val step = (p + 1) * 0.25f
+                    valueLabel.text = "$title: ${formatStep(step)}"
+                    prefs.edit().putFloat(prefKey, step).apply()
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        }
+        row.addView(valueLabel)
+        row.addView(seekBar, LinearLayout.LayoutParams(0, -2, 1f))
+        return row
+    }
+
+    private fun formatStep(value: Float): String =
+        if (value % 1f == 0f) "${value.toInt()}×" else "${value.toString().trimEnd('0').trimEnd('.')}×"
 
     private fun previewText(value: String, color: Int, bold: Boolean = false) = TextView(this).apply {
         text = value; textSize = 18f; setTextColor(color); gravity = Gravity.CENTER
