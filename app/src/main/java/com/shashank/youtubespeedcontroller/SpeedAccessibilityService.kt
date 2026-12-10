@@ -144,7 +144,7 @@ class SpeedAccessibilityService : AccessibilityService() {
 
     private fun changeSpeed(delta: Float) {
         speed = (speed + delta).coerceIn(0.25f, 3f)
-        speed = (kotlin.math.round(speed * 4) / 4f)
+        speed = (kotlin.math.round(speed * 20) / 20f)
         pendingApply = true
         applyStartTime = System.currentTimeMillis()
         lastAction = applyStartTime

@@ -4,7 +4,9 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -103,8 +105,26 @@ class MainActivity : Activity() {
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val prefs = getSharedPreferences("controller", MODE_PRIVATE)
-        root.addView(stepSliderRow("+ Step", "step_plus", prefs))
-        root.addView(stepSliderRow("− Step", "step_minus", prefs))
+        val stepCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0xFFE2E8F6.toInt())
+            }
+            elevation = dp(2).toFloat()
+        }
+        stepCard.addView(TextView(this).apply {
+            text = "Step Sensitivity (+ / −)"
+            textSize = 14f
+            setTextColor(Color.rgb(32, 39, 62))
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, dp(6))
+        })
+        stepCard.addView(stepSliderRow("+", "step_plus", prefs))
+        stepCard.addView(stepSliderRow("−", "step_minus", prefs))
+        root.addView(stepCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         val overlay = Button(this).apply {
             text = "Enable floating controller"
             textSize = 15f
@@ -122,50 +142,98 @@ class MainActivity : Activity() {
                 }
             }
         }
-        root.addView(overlay, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(10) })
-        root.addView(TextView(this).apply {
-            text = "Setup:\n1. Tap button above → Allow “Display over other apps”.\n2. Tap again → Accessibility → turn ON YouTube Speed Controller.\n   (If greyed out: Settings → Apps → this app → ⋮ → Allow restricted settings.)\n3. Open YouTube — the controller appears only inside YouTube."
-            textSize = 12f
-            setTextColor(Color.rgb(90, 98, 120))
-            setPadding(dp(4), dp(10), dp(4), 0)
+        root.addView(overlay, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(12) })
+        val instructionsCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(0xFFEEF2FB.toInt())
+                cornerRadius = dp(14).toFloat()
+            }
+        }
+        instructionsCard.addView(TextView(this).apply {
+            text = "How to use:\n1. Tap the button above → Allow “Display over other apps”.\n2. Tap it again → Accessibility → turn ON YouTube Speed Controller.\n   (If greyed out: Settings → Apps → this app → ⋮ → Allow restricted settings.)\n3. Open YouTube — the controller appears only inside YouTube."
+            textSize = 14f
+            setTextColor(Color.rgb(48, 56, 82))
+            setLineSpacing(dp(3).toFloat(), 1f)
         })
+        root.addView(instructionsCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         setContentView(root)
     }
 
-    private fun stepSliderRow(title: String, prefKey: String, prefs: android.content.SharedPreferences): LinearLayout {
-        val current = prefs.getFloat(prefKey, 0.25f).coerceIn(0.25f, 2.0f)
+    private fun stepSliderRow(sign: String, prefKey: String, prefs: android.content.SharedPreferences): LinearLayout {
+        val current = prefs.getFloat(prefKey, 0.25f).coerceIn(0.05f, 2.0f)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(6), 0, dp(2))
+            setPadding(0, dp(5), 0, dp(5))
         }
-        val valueLabel = TextView(this).apply {
-            text = "$title: ${formatStep(current)}"
-            textSize = 13f
-            setTextColor(Color.rgb(32, 39, 62))
+        val titleBadge = TextView(this).apply {
+            text = sign
+            textSize = 15f
+            gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
-            minWidth = dp(96)
+            setTextColor(0xFF5243D6.toInt())
+            background = rounded(intArrayOf(0xFFEEF1FE.toInt(), 0xFFEEF1FE.toInt()), 10)
         }
+        val valueBadge = TextView(this).apply {
+            text = formatStep(current)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF5243D6.toInt())
+            background = rounded(intArrayOf(0xFFEEF1FE.toInt(), 0xFFEEF1FE.toInt()), 10)
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            minWidth = dp(64)
+        }
+        val trackBg = GradientDrawable().apply {
+            setColor(0xFFE4E9F7.toInt())
+            cornerRadius = dp(4).toFloat()
+        }
+        val trackProgress = ClipDrawable(
+            GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xFF6754E8.toInt(), 0xFF3988F5.toInt())
+            ).apply { cornerRadius = dp(4).toFloat() },
+            Gravity.START,
+            ClipDrawable.HORIZONTAL
+        )
         val seekBar = SeekBar(this).apply {
-            max = 7 // 0..7 -> 0.25x .. 2.0x in 0.25x increments
-            progress = ((current / 0.25f).toInt() - 1).coerceIn(0, 7)
+            max = 39 // 0..39 -> 0.05x .. 2.00x smoothly in 0.05x steps
+            progress = (kotlin.math.round(current / 0.05f).toInt() - 1).coerceIn(0, 39)
+            splitTrack = false
+            progressDrawable = LayerDrawable(arrayOf(trackBg, trackProgress)).apply {
+                setId(0, android.R.id.background)
+                setId(1, android.R.id.progress)
+            }
+            thumb = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setSize(dp(20), dp(20))
+                setColor(0xFF6754E8.toInt())
+                setStroke(dp(3), Color.WHITE)
+            }
+            setPadding(dp(10), dp(6), dp(10), dp(6))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                    val step = (p + 1) * 0.25f
-                    valueLabel.text = "$title: ${formatStep(step)}"
+                    val step = (p + 1) * 0.05f
+                    valueBadge.text = formatStep(step)
                     prefs.edit().putFloat(prefKey, step).apply()
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) {}
                 override fun onStopTrackingTouch(sb: SeekBar?) {}
             })
         }
-        row.addView(valueLabel)
+        row.addView(titleBadge, LinearLayout.LayoutParams(dp(30), dp(30)))
         row.addView(seekBar, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(valueBadge)
         return row
     }
 
-    private fun formatStep(value: Float): String =
-        if (value % 1f == 0f) "${value.toInt()}×" else "${value.toString().trimEnd('0').trimEnd('.')}×"
+    private fun formatStep(value: Float): String {
+        val rounded = kotlin.math.round(value * 100f) / 100f
+        return if (rounded % 1f == 0f) "${rounded.toInt()}×"
+        else "${String.format(java.util.Locale.US, "%.2f", rounded).trimEnd('0').trimEnd('.')}×"
+    }
 
     private fun previewText(value: String, color: Int, bold: Boolean = false) = TextView(this).apply {
         text = value; textSize = 18f; setTextColor(color); gravity = Gravity.CENTER
