@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -28,6 +29,13 @@ class SpeedAccessibilityService : AccessibilityService() {
     private var lastAction = 0L
     private val uiHandler = Handler(Looper.getMainLooper())
     private var collapseTask: Runnable? = null
+    private val applyRetryTask = Runnable {
+        if (pendingApply && System.currentTimeMillis() - applyStartTime <= 5000) {
+            applySpeedToYouTube()
+        } else {
+            pendingApply = false
+        }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -175,19 +183,22 @@ class SpeedAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         val targetX = "${speedLabel()}x".lowercase()
         val targetMul = "${speedLabel()}×".lowercase()
+        val targetPlain = speedLabel().lowercase()
         val nodes = ArrayList<AccessibilityNodeInfo>()
         collectNodes(root, nodes)
 
         val speedOption = nodes.firstOrNull { node ->
             val t = node.text?.toString()?.replace(" ", "")?.lowercase()
             val d = node.contentDescription?.toString()?.replace(" ", "")?.lowercase()
-            val matchText = t == targetX || t == targetMul || (speed == 1.0f && t == "normal")
-            val matchDesc = d == targetX || d == targetMul || (speed == 1.0f && d == "normal")
+            val matchText = t == targetX || t == targetMul || t == targetPlain || (speed == 1.0f && t == "normal")
+            val matchDesc = d == targetX || d == targetMul || d == targetPlain || (speed == 1.0f && d == "normal")
             (matchText || matchDesc) && findClickable(node) != null
         }
         if (speedOption != null) {
+            Log.d("YTSpeed", "Clicking speed option: ${speedOption.text ?: speedOption.contentDescription}")
             findClickable(speedOption)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             pendingApply = false
+            uiHandler.removeCallbacks(applyRetryTask)
             return
         }
 
@@ -198,8 +209,10 @@ class SpeedAccessibilityService : AccessibilityService() {
                 findClickable(node) != null
         }
         if (playback != null) {
+            Log.d("YTSpeed", "Clicking Playback speed row")
             findClickable(playback)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             lastAction = System.currentTimeMillis()
+            scheduleApplyRetry()
             return
         }
 
@@ -212,8 +225,10 @@ class SpeedAccessibilityService : AccessibilityService() {
                 findClickable(node) != null
         }
         if (settingsBtn != null) {
+            Log.d("YTSpeed", "Clicking Settings button: ${settingsBtn.viewIdResourceName} / ${settingsBtn.contentDescription}")
             findClickable(settingsBtn)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             lastAction = System.currentTimeMillis()
+            scheduleApplyRetry()
             return
         }
 
@@ -227,12 +242,26 @@ class SpeedAccessibilityService : AccessibilityService() {
                     findClickable(node) != null
             }
             if (playerSurface != null) {
+                Log.d("YTSpeed", "Clicking player surface: ${playerSurface.viewIdResourceName}")
                 tappedPlayer = true
                 findClickable(playerSurface)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 lastAction = System.currentTimeMillis()
+                scheduleApplyRetry()
+                return
             }
         }
+        Log.d("YTSpeed", "No matching YouTube UI node found (${nodes.size} nodes); retrying")
+        scheduleApplyRetry()
         // YouTube UI differs by version, so a menu that cannot be located is left untouched.
+    }
+
+    private fun scheduleApplyRetry() {
+        uiHandler.removeCallbacks(applyRetryTask)
+        if (pendingApply && System.currentTimeMillis() - applyStartTime <= 5000) {
+            uiHandler.postDelayed(applyRetryTask, 450)
+        } else {
+            pendingApply = false
+        }
     }
 
     private fun findClickable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
