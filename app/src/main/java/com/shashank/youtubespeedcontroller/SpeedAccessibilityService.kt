@@ -171,7 +171,7 @@ class SpeedAccessibilityService : AccessibilityService() {
     private fun changeSpeed(delta: Float) {
         speed = (speed + delta).coerceIn(0.25f, 4f)
         speed = (kotlin.math.round(speed * 20) / 20f)
-        Log.d("YTSpeed", "changeSpeed -> ${speedLabel()}x")
+        Log.w("YTSpeed", "changeSpeed -> ${speedLabel()}x")
         pendingApply = true
         tappedPlayer = false
         applyStartTime = System.currentTimeMillis()
@@ -189,7 +189,7 @@ class SpeedAccessibilityService : AccessibilityService() {
     private fun applySpeedToYouTube() {
         val root = getYouTubeRoot()
         if (root == null) {
-            Log.d("YTSpeed", "getYouTubeRoot() is null; retrying")
+            Log.w("YTSpeed", "getYouTubeRoot() is null; retrying")
             scheduleApplyRetry()
             return
         }
@@ -207,7 +207,7 @@ class SpeedAccessibilityService : AccessibilityService() {
             (matchText || matchDesc) && findClickable(node) != null
         }
         if (speedOption != null) {
-            Log.d("YTSpeed", "Clicking speed option: ${speedOption.text ?: speedOption.contentDescription}")
+            Log.w("YTSpeed", "Clicking speed option: ${speedOption.text ?: speedOption.contentDescription}")
             findClickable(speedOption)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             pendingApply = false
             uiHandler.removeCallbacks(applyRetryTask)
@@ -221,7 +221,7 @@ class SpeedAccessibilityService : AccessibilityService() {
                 findClickable(node) != null
         }
         if (playback != null) {
-            Log.d("YTSpeed", "Clicking Playback speed row")
+            Log.w("YTSpeed", "Clicking Playback speed row")
             findClickable(playback)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             lastAction = System.currentTimeMillis()
             scheduleApplyRetry()
@@ -237,7 +237,7 @@ class SpeedAccessibilityService : AccessibilityService() {
                 findClickable(node) != null
         }
         if (settingsBtn != null) {
-            Log.d("YTSpeed", "Clicking Settings button: ${settingsBtn.viewIdResourceName} / ${settingsBtn.contentDescription}")
+            Log.w("YTSpeed", "Clicking Settings button: ${settingsBtn.viewIdResourceName} / ${settingsBtn.contentDescription}")
             findClickable(settingsBtn)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             lastAction = System.currentTimeMillis()
             scheduleApplyRetry()
@@ -247,14 +247,15 @@ class SpeedAccessibilityService : AccessibilityService() {
         if (!tappedPlayer) {
             val playerSurface = nodes.firstOrNull { node ->
                 val id = node.viewIdResourceName?.lowercase() ?: ""
-                (id.endsWith("player_view") ||
+                (id.endsWith("player_overlays") ||
+                    id.endsWith("player_view") ||
                     id.endsWith("watch_player") ||
                     id.endsWith("touch_area") ||
                     id.endsWith("youtube_player_view")) &&
                     findClickable(node) != null
             }
             if (playerSurface != null) {
-                Log.d("YTSpeed", "Clicking player surface: ${playerSurface.viewIdResourceName}")
+                Log.w("YTSpeed", "Clicking player surface: ${playerSurface.viewIdResourceName}")
                 tappedPlayer = true
                 findClickable(playerSurface)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 lastAction = System.currentTimeMillis()
@@ -262,7 +263,7 @@ class SpeedAccessibilityService : AccessibilityService() {
                 return
             }
         }
-        Log.d("YTSpeed", "No matching YouTube UI node found (${nodes.size} nodes); retrying")
+        Log.w("YTSpeed", "No matching YouTube UI node found (${nodes.size} nodes); retrying")
         scheduleApplyRetry()
         // YouTube UI differs by version, so a menu that cannot be located is left untouched.
     }
