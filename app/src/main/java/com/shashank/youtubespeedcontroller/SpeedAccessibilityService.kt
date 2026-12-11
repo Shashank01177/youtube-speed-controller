@@ -171,6 +171,7 @@ class SpeedAccessibilityService : AccessibilityService() {
     private fun changeSpeed(delta: Float) {
         speed = (speed + delta).coerceIn(0.25f, 4f)
         speed = (kotlin.math.round(speed * 20) / 20f)
+        Log.d("YTSpeed", "changeSpeed -> ${speedLabel()}x")
         pendingApply = true
         tappedPlayer = false
         applyStartTime = System.currentTimeMillis()
@@ -179,8 +180,19 @@ class SpeedAccessibilityService : AccessibilityService() {
         panel?.let { refreshMainSpeed(it) }
     }
 
+    private fun getYouTubeRoot(): AccessibilityNodeInfo? {
+        val active = rootInActiveWindow
+        if (active?.packageName?.toString() == YOUTUBE_PACKAGE) return active
+        return windows?.firstOrNull { it.root?.packageName?.toString() == YOUTUBE_PACKAGE }?.root
+    }
+
     private fun applySpeedToYouTube() {
-        val root = rootInActiveWindow ?: return
+        val root = getYouTubeRoot()
+        if (root == null) {
+            Log.d("YTSpeed", "getYouTubeRoot() is null; retrying")
+            scheduleApplyRetry()
+            return
+        }
         val targetX = "${speedLabel()}x".lowercase()
         val targetMul = "${speedLabel()}×".lowercase()
         val targetPlain = speedLabel().lowercase()
